@@ -2,6 +2,7 @@ package org.t13.app.adapter;
 
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 import org.t13.app.config.CamelIntegrationProperties;
 import org.t13.app.config.RouteDefinition;
 import org.t13.app.processor.ProcessorResolver;
@@ -11,6 +12,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @RequiredArgsConstructor
+@Component
 public class ConsumerAdapterRegistry {
 
     private final CamelIntegrationProperties properties;

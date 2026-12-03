@@ -11,6 +11,11 @@ spring:
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 
 camel:
+  component:
+    kafka:
+      brokers: ${spring.kafka.bootstrap-servers}
+      group-id: ${spring.kafka.consumer.group-id}
+      auto-offset-reset: ${spring.kafka.consumer.auto-offset-reset}
   routes:
     - id: routeA
       inbound: kafka:routeA
