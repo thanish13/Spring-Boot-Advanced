@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 import org.t13.app.config.CamelIntegrationProperties;
 import org.t13.app.config.RouteDefinition;
 import org.t13.app.processor.ProcessorResolver;
-import org.t13.app.retry.RetryHandler;
 
 import java.util.List;
 import java.util.Map;
@@ -18,7 +17,6 @@ public class ConsumerAdapterRegistry {
 
     private final CamelIntegrationProperties properties;
     private final ProcessorResolver resolver;
-    private final RetryHandler retryHandler;
 
     private final Map<String, ConsumerAdapter> adapterMap = new ConcurrentHashMap<>();
 
@@ -32,8 +30,7 @@ public class ConsumerAdapterRegistry {
     }
 
     private void registerAdapter(RouteDefinition routeDefinition){
-
-        adapterMap.put(routeDefinition.getId(), new DefaultConsumerAdapter(resolver, routeDefinition, retryHandler));
+        adapterMap.put(routeDefinition.getId(), new DefaultConsumerAdapter(resolver, routeDefinition));
     }
 
     public ConsumerAdapter resolve(String routeId){

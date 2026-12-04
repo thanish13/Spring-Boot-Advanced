@@ -6,5 +6,5 @@ public interface ConsumerAdapter {
 
     String getRouteId();
 
-    void consume(Exchange exchange);
+    void consume(Exchange exchange) throws Exception;
 }

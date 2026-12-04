@@ -1,6 +1,8 @@
 package org.t13.app.router;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.camel.Exchange;
+import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.RouteBuilder;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -8,7 +10,6 @@ import org.t13.app.adapter.ConsumerAdapter;
 import org.t13.app.adapter.ConsumerAdapterRegistry;
 import org.t13.app.config.CamelIntegrationProperties;
 import org.t13.app.config.RouteDefinition;
-import org.t13.app.retry.RetryHandler;
 
 @Slf4j
 @Component
@@ -16,16 +17,31 @@ public class ConfigRouteBuilder extends RouteBuilder {
 
     private final CamelIntegrationProperties properties;
     private final ConsumerAdapterRegistry adapterRegistry;
-    private final RetryHandler retryHandler;
 
-    public ConfigRouteBuilder(CamelIntegrationProperties properties, ConsumerAdapterRegistry adapterRegistry, RetryHandler retryHandler) {
+    public ConfigRouteBuilder(CamelIntegrationProperties properties, ConsumerAdapterRegistry adapterRegistry) {
         this.properties = properties;
         this.adapterRegistry = adapterRegistry;
-        this.retryHandler = retryHandler;
     }
 
     @Override
     public void configure() throws Exception {
+        onException(Exception.class)
+                .maximumRedeliveries(3)
+                .redeliveryDelay(1000)
+                .backOffMultiplier(2.0)
+                .useExponentialBackOff()
+                .retryAttemptedLogLevel(LoggingLevel.WARN)
+                .handled(true)
+                .process(exchange -> {
+                    Exception cause = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
+                    if (cause != null) {
+                        exchange.getMessage().setHeader("DLQ-Error-Message", cause.getMessage());
+                        exchange.getMessage().setHeader("DLQ-Error-Class", cause.getClass().getName());
+                    }
+                })
+                .toD("${exchangeProperty.camelDeadLetterTopic}")
+                .log("Message sent to the dead-letter topic");
+
         properties.getRoutes().forEach(
                 this::registerCamelRoute
         );
@@ -42,28 +58,25 @@ public class ConfigRouteBuilder extends RouteBuilder {
         }
 
         log.info("Registering route with id: {} from: {} to: {}", routeDefinition.getId(), routeDefinition.getInbound(), routeDefinition.getOutbound());
-        registerProcessingRoute(routeDefinition.getInbound(), routeDefinition.getId(), routeDefinition, adapter, retryHandler);
-        registerProcessingRoute(routeDefinition.getRetryTopic(), routeDefinition.getId()+"-retry", routeDefinition, adapter, retryHandler);
+        registerProcessingRoute(routeDefinition.getInbound(), routeDefinition.getId(), routeDefinition, adapter);
+        registerProcessingRoute(routeDefinition.getRetryTopic(), routeDefinition.getId() + "-retry", routeDefinition, adapter);
 
         from(routeDefinition.getDeadLetterTopic())
                 .id(routeDefinition.getId() + "-dead-letter")
                 .log("Dead-letter message received for route " + routeDefinition.getId());
     }
 
-    private void registerProcessingRoute(String inbound, String routeId, RouteDefinition routeDefinition, ConsumerAdapter adapter, RetryHandler retryHandler) {
+    private void registerProcessingRoute(String inbound, String routeId, RouteDefinition routeDefinition, ConsumerAdapter adapter) {
+
         from(inbound)
-                .id(routeId)
+                .routeId(routeId)
+                .process(exchange -> {
+                    exchange.setProperty("camelDeadLetterTopic", routeDefinition.getDeadLetterTopic());
+                    exchange.setProperty("camelRouteId", routeId);
+                })
                 .process(adapter::consume)
-                .choice()
-                    .when(retryHandler::shouldDeadLetter)
-                        .to(routeDefinition.getDeadLetterTopic())
-                        .log("Sending message to dead-letter topic for route " + routeId)
-                    .when(retryHandler::shouldRetry)
-                        .to(routeDefinition.getRetryTopic())
-                        .log("Sending message to retry topic for route " + routeId)
-                    .otherwise()
-                        .to(routeDefinition.getOutbound())
-                        .log("Message processed successfully for route " + routeId)
-                .end();
+                .to(routeDefinition.getOutbound())
+                .log("Message processed successfully for route " + routeId);
     }
+
 }
