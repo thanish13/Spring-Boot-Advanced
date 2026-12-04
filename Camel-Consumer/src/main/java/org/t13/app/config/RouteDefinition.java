@@ -12,4 +12,6 @@ public class RouteDefinition {
     String id;
     String inbound;
     String outbound;
+    String retryTopic;
+    String deadLetterTopic;
 }

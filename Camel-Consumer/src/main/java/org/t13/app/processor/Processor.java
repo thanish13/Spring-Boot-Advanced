@@ -6,5 +6,5 @@ import java.util.Map;
 
 public interface Processor {
 
-    RouteResult process(String routeId, String payload, Map<String,Object> headers);
+    RouteResult process(String routeId, String payload, Map<String,Object> headers) throws Exception;
 }
