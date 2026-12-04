@@ -59,11 +59,7 @@ public class ConfigRouteBuilder extends RouteBuilder {
 
         log.info("Registering route with id: {} from: {} to: {}", routeDefinition.getId(), routeDefinition.getInbound(), routeDefinition.getOutbound());
         registerProcessingRoute(routeDefinition.getInbound(), routeDefinition.getId(), routeDefinition, adapter);
-        registerProcessingRoute(routeDefinition.getRetryTopic(), routeDefinition.getId() + "-retry", routeDefinition, adapter);
 
-        from(routeDefinition.getDeadLetterTopic())
-                .id(routeDefinition.getId() + "-dead-letter")
-                .log("Dead-letter message received for route " + routeDefinition.getId());
     }
 
     private void registerProcessingRoute(String inbound, String routeId, RouteDefinition routeDefinition, ConsumerAdapter adapter) {

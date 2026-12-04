@@ -20,11 +20,9 @@ camel:
     - id: routeA
       inbound: kafka:routeA
       outbound: kafka:routeB
-      retry-topic: kafka:routeA-retry
       dead-letter-topic: kafka:routeA-dead-letter
 
     - id: routeB
       inbound: kafka:routeB
       outbound: kafka:routeC
-      retry-topic: kafka:routeB-retry
       dead-letter-topic: kafka:routeB-dead-letter
