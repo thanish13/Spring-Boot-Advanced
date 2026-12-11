@@ -42,8 +42,9 @@ public class BatchConfig {
     @Bean
     public Step step1(JobRepository jobRepository, PlatformTransactionManager transactionManager,
                       FlatFileItemReader<Customer> reader, RepositoryItemWriter<Customer> writer) {
+
         return new StepBuilder("step1", jobRepository)
-                .<Customer, Customer>chunk(10, transactionManager)
+                .<Customer, Customer>chunk(10)
                 .reader(reader)
                 .writer(writer)
                 .build();

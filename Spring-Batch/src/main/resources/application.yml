@@ -11,10 +11,9 @@ spring:
   h2:
     console:
       enabled: true
-
   batch:
     job:
-      enabled: true   # Run the batch job automatically at startup
+      enabled: false
     initialize-schema: always
 
 logging:
