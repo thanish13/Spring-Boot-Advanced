@@ -9,14 +9,11 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.DataSourceInitializer;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.jdbc.support.JdbcTransactionManager;
-import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
-
-import jakarta.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
 
 @Configuration
-public class JdbcConfig {
+public class JobRepoConfig {
 
     @Bean
     public DataSource dataSource() {
@@ -30,18 +27,13 @@ public class JdbcConfig {
         return dataSource;
     }
 
-    @Bean(name = "transactionManager")
-    public PlatformTransactionManager transactionManager(DataSource dataSource) {
+    @Bean(name = "jdbcTransactionManager")
+    public PlatformTransactionManager jdbcTransactionManager(DataSource dataSource) {
         return new JdbcTransactionManager(dataSource);
     }
 
-    @Bean(name = "jpaTransactionManager")
-    public PlatformTransactionManager jpaTransactionManager(EntityManagerFactory entityManagerFactory) {
-        return new JpaTransactionManager(entityManagerFactory);
-    }
-
     @Bean
-    public JobRepository jobRepository(DataSource dataSource, @Qualifier("transactionManager") PlatformTransactionManager transactionManager) throws Exception {
+    public JobRepository jobRepository(DataSource dataSource, @Qualifier("jdbcTransactionManager") PlatformTransactionManager transactionManager) throws Exception {
         JdbcJobRepositoryFactoryBean factory = new JdbcJobRepositoryFactoryBean();
         factory.setDataSource(dataSource);
         factory.setTransactionManager(transactionManager);

@@ -14,7 +14,4 @@ spring:
   batch:
     job:
       enabled: false
-logging:
-  level:
-    org.springframework.batch: DEBUG
-    org.springframework.jdbc.core: DEBUG
+
