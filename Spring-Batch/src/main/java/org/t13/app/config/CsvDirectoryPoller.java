@@ -27,7 +27,7 @@ public class CsvDirectoryPoller {
         this.importCustomerJob = importCustomerJob;
     }
 
-    @Scheduled(fixedDelay = 5000)
+    @Scheduled(fixedDelay = 50000)
     public void pollDirectory() throws Exception {
         if (!Files.exists(inputDir)) {
             log.info("Input directory does not exist: {}", inputDir.toAbsolutePath());

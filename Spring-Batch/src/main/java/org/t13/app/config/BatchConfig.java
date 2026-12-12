@@ -6,10 +6,10 @@ import org.springframework.batch.core.*;
 import org.springframework.batch.core.configuration.annotation.*;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
+import org.springframework.batch.core.launch.support.JobOperatorFactoryBean;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.builder.StepBuilder;
-import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.infrastructure.item.ItemProcessor;
 import org.springframework.batch.infrastructure.item.data.RepositoryItemWriter;
 import org.springframework.batch.infrastructure.item.file.FlatFileItemReader;
@@ -18,22 +18,27 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.SimpleAsyncTaskExecutor;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.t13.app.entity.Customer;
 import org.t13.app.repository.CustomerRepository;
+import org.springframework.batch.core.scope.StepScope;
 
 @Configuration
-@EnableJdbcJobRepository
 public class BatchConfig {
 
     private static final Logger log = LoggerFactory.getLogger(BatchConfig.class);
-    private final JobRepository jobRepository;
 
-    public BatchConfig(JobRepository jobRepository) {
-        this.jobRepository = jobRepository;
+    @Bean
+    public static StepScope stepScope() {
+        StepScope stepScope = new StepScope();
+        stepScope.setAutoProxy(false);
+        return stepScope;
     }
 
     @Bean
-    @StepScope
+    @org.springframework.batch.core.configuration.annotation.StepScope
     public FlatFileItemReader<Customer> reader(
             @Value("#{jobParameters['filePath']}") String filePath) {
         return new FlatFileItemReaderBuilder<Customer>()
@@ -46,7 +51,7 @@ public class BatchConfig {
     }
 
     @Bean
-    @StepScope
+    @org.springframework.batch.core.configuration.annotation.StepScope
     public ItemProcessor<Customer, Customer> customerUpsertProcessor(CustomerRepository repository) {
         return customer -> repository.findByEmail(customer.getEmail())
                 .map(existing -> {
@@ -59,20 +64,23 @@ public class BatchConfig {
     }
 
     @Bean
-    @StepScope
+    @org.springframework.batch.core.configuration.annotation.StepScope
     public RepositoryItemWriter<Customer> writer(CustomerRepository repository) {
         RepositoryItemWriter<Customer> writer = new RepositoryItemWriter<>(repository);
+        log.info("Configured RepositoryItemWriter for CustomerRepository");
         writer.setMethodName("save");
         return writer;
     }
 
     @Bean
     public Step customerStep(JobRepository jobRepository,
+                      @Qualifier("jpaTransactionManager") PlatformTransactionManager transactionManager,
                       FlatFileItemReader<Customer> reader, ItemProcessor<Customer, Customer> customerUpsertProcessor,
                       RepositoryItemWriter<Customer> writer) {
 
         return new StepBuilder("customerStep", jobRepository)
                 .<Customer, Customer>chunk(10)
+                .transactionManager(transactionManager)
                 .reader(reader)
                 .processor(customerUpsertProcessor)
                 .writer(writer)
@@ -86,4 +94,13 @@ public class BatchConfig {
                 .end()
                 .build();
     }
+
+    @Bean
+    public JobOperatorFactoryBean jobOperator(JobRepository jobRepository) {
+        JobOperatorFactoryBean factoryBean = new JobOperatorFactoryBean();
+        factoryBean.setJobRepository(jobRepository);
+        factoryBean.setTaskExecutor(new SimpleAsyncTaskExecutor());
+        return factoryBean;
+    }
+
 }
